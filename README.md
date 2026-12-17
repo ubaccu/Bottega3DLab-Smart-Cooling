@@ -1,0 +1,29 @@
+# Bottega3DLab Smart Cooling
+
+Experimental cooling controllers for the Snapmaker U1, proposed for Bespok3d integration.
+
+**Development preview only. Not an installable Bespok3d package. Do not copy the candidate files onto a printer.**
+
+## Scope
+
+- Smart Mainboard Cooling: dynamic power fan control using Rockchip and driver temperatures, with post-print cooling and thermal safeguards.
+- Smart Top Cover Cooling: dynamic chamber exhaust control, starting at 20% in the tested cooling presets, preserving the stock keep-warm mode.
+
+Two PLA prints on a modified U1 confirmed the intended behavior with custom and stock OrcaSlicer start G-code. Other materials, stock fan hardware, power-loss recovery and the official Bespok3d lifecycle remain unvalidated.
+
+## Integration status
+
+The candidate architecture follows ADR-0043: only the base layer patches manufacturer source. Two base-layer interfaces are proposed, not released or approved. Smart Mainboard requires the official `cpu-temp-sensor` service. Smart Top Cover overlaps the existing `u1-top-cover`; the shared interface or alternative policy must be agreed under ADR-0045 before submission. No published `.b3` package is available.
+
+The development reference is Snapmaker's U1 Klipper 2.0.0 source commit `93cb12faebf6e74c51bbc5f0be66e95124af14c8`. Firmware-image equivalence and other firmware versions still require validation. The official gate has not been run.
+
+## References
+
+- [Bespok3d standards](https://github.com/Bespok3d/standards)
+- [Base-layer ownership](https://github.com/Bespok3d/standards/blob/main/adr/0043-base-layer-owns-patching.md)
+- [Shared interfaces](https://github.com/Bespok3d/standards/blob/main/adr/0045-common-ground-of-last-resort.md)
+- [Snapmaker U1 Klipper](https://github.com/Snapmaker/u1-klipper/tree/93cb12faebf6e74c51bbc5f0be66e95124af14c8)
+
+## Licence
+
+GPL-3.0-only for the Klipper-derived development code and patches. Retain all upstream copyright notices.
