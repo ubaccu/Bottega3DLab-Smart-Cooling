@@ -1,0 +1,92 @@
+--- a/klippy/extras/heater_fan.py
++++ b/klippy/extras/heater_fan.py
+@@ -3,6 +3,7 @@
+ # Copyright (C) 2016-2020  Kevin O'Connor <kevin@koconnor.net>
+ #
+ # This file may be distributed under the terms of the GNU GPLv3 license.
++import logging, math
+ from . import fan
+ 
+ PIN_MIN_TIME = 0.100
+@@ -57,6 +58,9 @@
+         # Register SET_HEATER_FAN command
+         gcode = self.printer.lookup_object('gcode')
+         self.fan_name = config.get_name().split()[1]
++        self._cooling_policy = None
++        self._cooling_policy_locked = False
++        self._cooling_policy_error = False
+         gcode.register_mux_command("SET_HEATER_FAN", "FAN", self.fan_name,
+                                  self.cmd_SET_HEATER_FAN,
+                                  desc=self.cmd_SET_HEATER_FAN_help)
+@@ -68,7 +72,60 @@
+                                  desc=self.cmd_RESTORE_FAN_help)
+         self.printer.register_event_handler("inductance_coil:probe_start", self._handle_probe_start)
+         self.printer.register_event_handler("inductance_coil:probe_end", self._handle_probe_end)
++    def register_cooling_policy(self, owner, callback):
++        """Proposed exclusive door; registration before ready, restart to remove."""
++        if self.fan_name != "power_fan":
++            raise ValueError("Cooling policy only supported for power_fan")
++        if self._cooling_policy_locked or self._cooling_policy is not None:
++            raise ValueError('Cooling policy already registered or registration closed')
++        if not isinstance(owner, str) or not owner or not callable(callback):
++            raise ValueError('Invalid cooling policy registration')
++        self._cooling_policy = callback
++    def _apply_cooling_policy(self, eventtime, native_speed):
++        try:
++            # Keep collection of device-specific telemetry inside the base.
++            enabled = self.printer.lookup_object('stepper_enable').get_status(eventtime)['steppers']
++            bed = self.printer.lookup_object('heaters').lookup_heater('heater_bed').get_temp(eventtime)
++            hotends = [h.get_temp(eventtime) for h in self.heaters]
++            state = self.printer.lookup_object('print_stats').get_status(eventtime)['state']
++            cpu = self.printer.lookup_object('temperature_sensor Rockchip').get_status(eventtime)['temperature']
++            drivers = {n: self.printer.lookup_object('tmc2240 ' + n).get_status(eventtime)
++                       for n in ('stepper_x', 'stepper_y')}
++            floor, fault = 0., False
++            if self.external_temp_sensor is not None and self.original_fan_speed is None:
++                try:
++                    temp = float(self.external_temp_sensor.get_temp(eventtime)[0])
++                    if not math.isfinite(temp):
++                        raise ValueError('invalid guard temperature')
++                    lo, hi = self.external_temp_guard_range[0]
++                    if not self.external_temp_in_guard_mode:
++                        if temp < lo or temp > hi:
++                            self.external_temp_in_guard_mode = True
++                    elif lo + self.external_temp_hysteresis <= temp <= hi - self.external_temp_hysteresis:
++                        self.external_temp_in_guard_mode = False
++                    if self.external_temp_in_guard_mode:
++                        floor = self.external_temp_guard_fan_speed
++                except Exception:
++                    fault = True
++            speed = self._cooling_policy(eventtime, native_speed, dict(
++                steppers=dict(enabled), bed=tuple(bed), hotends=tuple(hotends),
++                print_state=state, probing=self.original_fan_speed is not None,
++                cpu_temp=cpu, drivers=drivers, min_speed=self.min_speed),
++                guard_floor=floor, guard_fault=fault)
++            if not isinstance(speed, (int, float)) or not math.isfinite(speed) or not 0 <= speed <= 1:
++                raise ValueError('invalid cooling demand')
++            if self._cooling_policy_error:
++                logging.info('power_fan: cooling policy recovered')
++                self._cooling_policy_error = False
++            # Independently preserve full native speed and the external guard.
++            return 1. if fault or native_speed >= 1. else max(speed, floor)
++        except Exception:
++            if not self._cooling_policy_error:
++                logging.exception('power_fan: cooling policy failed; full cooling')
++                self._cooling_policy_error = True
++            return 1.
+     def handle_ready(self):
++        self._cooling_policy_locked = True
+         pheaters = self.printer.lookup_object('heaters')
+         self.heaters = [pheaters.lookup_heater(n) for n in self.heater_names]
+         reactor = self.printer.get_reactor()
+@@ -159,7 +216,9 @@
+                         speed = max(self.min_speed, min(self.fan_speed, 1.0))
+                         break
+ 
+-        if self.external_temp_sensor is not None and speed > 0 and self.original_fan_speed is None:
++        if self._cooling_policy is not None:
++            speed = self._apply_cooling_policy(eventtime, speed)
++        elif self.external_temp_sensor is not None and speed > 0 and self.original_fan_speed is None:
+             current_temp, target_temp = self.external_temp_sensor.get_temp(eventtime)
+             min_temp, max_temp = self.external_temp_guard_range[0]
+             if not self.external_temp_in_guard_mode:

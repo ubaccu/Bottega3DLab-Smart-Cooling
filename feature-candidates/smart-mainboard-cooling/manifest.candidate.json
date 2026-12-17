@@ -1,0 +1,61 @@
+{
+  "name": "smart-mainboard-cooling",
+  "title": "Smart Mainboard Cooling",
+  "version": "0.1.0-pre",
+  "author": "Bottega3DLab",
+  "description": "Local review candidate for Snapmaker U1. Not approved or installable.",
+  "category": "tuning",
+  "channel": "experiment",
+  "printer_specific": true,
+  "publisher": "PLACEHOLDER",
+  "changelog": "doc/CHANGELOG.md",
+  "provides": [
+    {
+      "service": "smart-mainboard-cooling",
+      "exclusive": true
+    }
+  ],
+  "require": [
+    {
+      "service": "u1-base-heater-fan",
+      "cardinality": "one"
+    },
+    {
+      "service": "cpu-temp-sensor",
+      "cardinality": "one"
+    }
+  ],
+  "conflicts": [],
+  "requires": {
+    "capabilities": [
+      "klipper-generic"
+    ],
+    "variables": []
+  },
+  "permissions": [
+    "klipper-extra",
+    "klipper-config",
+    "restart"
+  ],
+  "install": {
+    "place": [
+      {
+        "class": "klipper-extra",
+        "src": "files/klipper/klippy/extras/b3d_smart_mainboard.py"
+      },
+      {
+        "class": "klipper-extra",
+        "src": "files/klipper/klippy/extras/b3d_smart_mainboard_policy.py"
+      },
+      {
+        "class": "klipper-config",
+        "src": "files/cfg/klipper/smart-mainboard-cooling.cfg"
+      }
+    ],
+    "restart": [
+      "klipper"
+    ]
+  },
+  "conflict_resolutions": [],
+  "files": []
+}

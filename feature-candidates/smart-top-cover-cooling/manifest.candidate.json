@@ -1,0 +1,59 @@
+{
+  "name": "smart-top-cover-cooling",
+  "title": "Smart Top Cover Cooling",
+  "version": "0.1.0-pre",
+  "author": "Bottega3DLab",
+  "description": "Local review candidate for Snapmaker U1. Not approved or installable.",
+  "category": "tuning",
+  "channel": "experiment",
+  "printer_specific": true,
+  "publisher": "PLACEHOLDER",
+  "changelog": "doc/CHANGELOG.md",
+  "provides": [
+    {
+      "service": "smart-top-cover-cooling",
+      "exclusive": true
+    }
+  ],
+  "require": [
+    {
+      "service": "u1-base-purifier",
+      "cardinality": "one"
+    }
+  ],
+  "conflicts": [
+    "u1-top-cover"
+  ],
+  "requires": {
+    "capabilities": [
+      "klipper-generic"
+    ],
+    "variables": []
+  },
+  "permissions": [
+    "klipper-extra",
+    "klipper-config",
+    "restart"
+  ],
+  "install": {
+    "place": [
+      {
+        "class": "klipper-extra",
+        "src": "files/klipper/klippy/extras/b3d_smart_top_cover.py"
+      },
+      {
+        "class": "klipper-extra",
+        "src": "files/klipper/klippy/extras/b3d_smart_top_cover_policy.py"
+      },
+      {
+        "class": "klipper-config",
+        "src": "files/cfg/klipper/smart-top-cover-cooling.cfg"
+      }
+    ],
+    "restart": [
+      "klipper"
+    ]
+  },
+  "conflict_resolutions": [],
+  "files": []
+}

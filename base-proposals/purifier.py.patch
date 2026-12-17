@@ -1,0 +1,196 @@
+--- a/klippy/extras/purifier.py
++++ b/klippy/extras/purifier.py
+@@ -1,4 +1,4 @@
+-import logging, os, threading
++import logging, os, threading, math
+ from . import pulse_counter
+ 
+ FAN_STATE_TURN_ON                                   = 0
+@@ -134,6 +134,9 @@
+ 
+ class Purifier:
+     def __init__(self, config):
++        self._cooling_policy = None
++        self._cooling_policy_locked = False
++        self._cooling_policy_error = False
+         self.printer = config.get_printer()
+         ppins = self.printer.lookup_object('pins')
+         self.reactor = self.printer.get_reactor()
+@@ -250,6 +253,7 @@
+         # temperature prediction related variables
+         self.avg_temp_samples = config.getint('avg_temp_samples', AVG_TEMP_SAMPLES, minval=1)
+         self.dynamic_fan_power_increment = config.getfloat('dynamic_fan_power_increment', DYNAMIC_FAN_POWER_INCREMENT, above=0.0)
++        self._cooling_decrement_configured = config.get("dynamic_fan_power_decrement", None) is not None
+         self.dynamic_fan_power_decrement = config.getfloat('dynamic_fan_power_decrement', DYNAMIC_FAN_POWER_DECREMENT, above=0.0)
+         self.desired_critical_min_temp_diff = config.getfloat('desired_critical_min_temp_diff',
+                                                                 DESIRED_CRITICAL_MIN_TEMP_DIFF, minval=0.0)
+@@ -301,7 +305,15 @@
+         self.printer.register_event_handler('print_stats:stop', self._handle_stop_print_job)
+         self.printer.register_event_handler('print_stats:start', self._handle_start_print_job)
+ 
++    def register_cooling_policy(self, owner, callback):
++        """Proposed exclusive door; registration before ready, restart to remove."""
++        if self._cooling_policy_locked or self._cooling_policy is not None:
++            raise ValueError('Cooling policy already registered or registration closed')
++        if not isinstance(owner, str) or not owner or not callable(callback):
++            raise ValueError('Invalid cooling policy registration')
++        self._cooling_policy = callback
+     def _handle_ready(self):
++        self._cooling_policy_locked = True
+         self.timer_execution_counter = 0
+         self.reactor.update_timer(self._periodic_check_timer, self.reactor.NOW)
+         self.exception_manager = self.printer.lookup_object('exception_manager', None)
+@@ -652,48 +664,72 @@
+                         lower_bound = self.desired_chamber_temp
+                         upper_bound = self.critical_chamber_temp
+ 
+-                        if self.average_temperature >= self.critical_chamber_temp:
+-                            # Above critical: always full speed
+-                            target_speed = max_speed
+-                        elif self.average_temperature > self.cool_check_last_adjust_temp:
+-                            # Temperature rising: linear from current to max, 5% resolution
+-                            # Floor at min_speed so manually lowered speed recovers
+-                            if upper_bound <= lower_bound:
+-                                target_speed = max_speed if self.average_temperature >= lower_bound else max(exhaust_fan_speed, min_speed)
+-                            elif self.average_temperature <= lower_bound:
++                        if self._cooling_policy is not None:
++                            try:
++                                target_speed = self._cooling_policy('adjust', dict(
++                                    current=exhaust_fan_speed,
++                                    previous_temp=self.cool_check_last_adjust_temp,
++                                    temperature=self.average_temperature, desired=lower_bound,
++                                    critical=upper_bound, minimum=min_speed, maximum=max_speed,
++                                    decrement=self.dynamic_fan_power_decrement if self._cooling_decrement_configured else .10,
++                                    start_increment=self.cooling_fan_power_start_increment))
++                                if not isinstance(target_speed, (int, float)) or not math.isfinite(target_speed) or not 0 <= target_speed <= max_speed:
++                                    raise ValueError('invalid chamber cooling demand')
++                                if self.average_temperature >= upper_bound:
++                                    target_speed = max_speed
++                                if self._cooling_policy_error:
++                                    logging.info('purifier: cooling policy recovered')
++                                    self._cooling_policy_error = False
++                            except Exception:
++                                if not self._cooling_policy_error:
++                                    logging.exception('purifier: cooling policy failed; full exhaust')
++                                    self._cooling_policy_error = True
++                                target_speed = max_speed
++                            if abs(target_speed - exhaust_fan_speed) > .0001:
++                                self.set_exhaust_fan_speed(target_speed)
++                        else:
++                            if self.average_temperature >= self.critical_chamber_temp:
++                                # Above critical: always full speed
++                                target_speed = max_speed
++                            elif self.average_temperature > self.cool_check_last_adjust_temp:
++                                # Temperature rising: linear from current to max, 5% resolution
++                                # Floor at min_speed so manually lowered speed recovers
++                                if upper_bound <= lower_bound:
++                                    target_speed = max_speed if self.average_temperature >= lower_bound else max(exhaust_fan_speed, min_speed)
++                                elif self.average_temperature <= lower_bound:
++                                    if self.average_temperature < lower_bound - self.cooling_fan_power_start_increment:
++                                        target_speed = exhaust_fan_speed
++                                    else:
++                                        target_speed = max(exhaust_fan_speed, min_speed)
++                                elif self.average_temperature >= upper_bound:
++                                    target_speed = max_speed
++                                else:
++                                    ratio = (self.average_temperature - lower_bound) / (upper_bound - lower_bound)
++                                    target_speed = max(exhaust_fan_speed, min_speed) + ratio * (max_speed - max(exhaust_fan_speed, min_speed))
++                                target_speed = round(target_speed / 0.01) * 0.01
++                                target_speed = min(target_speed, max_speed)
++                            elif self.average_temperature < self.cool_check_last_adjust_temp:
++                                # Temperature falling: decrease by 10%, min at threshold
++                                if self.average_temperature < lower_bound:
++                                    if exhaust_fan_speed > min_speed:
++                                        target_speed = round(max(min_speed, exhaust_fan_speed - self.dynamic_fan_power_decrement), 2)
++                            else:
++                                target_speed = exhaust_fan_speed
++
++                            if target_speed == exhaust_fan_speed:
+                                 if self.average_temperature < lower_bound - self.cooling_fan_power_start_increment:
+-                                    target_speed = exhaust_fan_speed
+-                                else:
+-                                    target_speed = max(exhaust_fan_speed, min_speed)
+-                            elif self.average_temperature >= upper_bound:
+-                                target_speed = max_speed
+-                            else:
+-                                ratio = (self.average_temperature - lower_bound) / (upper_bound - lower_bound)
+-                                target_speed = max(exhaust_fan_speed, min_speed) + ratio * (max_speed - max(exhaust_fan_speed, min_speed))
+-                            target_speed = round(target_speed / 0.01) * 0.01
+-                            target_speed = min(target_speed, max_speed)
+-                        elif self.average_temperature < self.cool_check_last_adjust_temp:
+-                            # Temperature falling: decrease by 10%, min at threshold
+-                            if self.average_temperature < lower_bound:
+-                                if exhaust_fan_speed > min_speed:
+-                                    target_speed = round(max(min_speed, exhaust_fan_speed - self.dynamic_fan_power_decrement), 2)
+-                        else:
+-                            target_speed = exhaust_fan_speed
+-
+-                        if target_speed == exhaust_fan_speed:
+-                            if self.average_temperature < lower_bound - self.cooling_fan_power_start_increment:
+-                                if exhaust_fan_speed > min_speed:
+-                                    target_speed = round(max(min_speed, exhaust_fan_speed - self.dynamic_fan_power_decrement), 2)
+-
+-
+-                        if abs(target_speed - exhaust_fan_speed) > 0.01:
+-                            logging.info(
+-                                "[purifier] Adjusting exhaust fan speed from %.2f to %.2f, "
+-                                "temp=%.2f, desired=%.2f, critical=%.2f" %
+-                                (exhaust_fan_speed, target_speed,
+-                                 self.average_temperature, self.desired_chamber_temp,
+-                                 self.critical_chamber_temp))
+-                            self.set_exhaust_fan_speed(target_speed)
++                                    if exhaust_fan_speed > min_speed:
++                                        target_speed = round(max(min_speed, exhaust_fan_speed - self.dynamic_fan_power_decrement), 2)
++
++
++                            if abs(target_speed - exhaust_fan_speed) > 0.01:
++                                logging.info(
++                                    "[purifier] Adjusting exhaust fan speed from %.2f to %.2f, "
++                                    "temp=%.2f, desired=%.2f, critical=%.2f" %
++                                    (exhaust_fan_speed, target_speed,
++                                     self.average_temperature, self.desired_chamber_temp,
++                                     self.critical_chamber_temp))
++                                self.set_exhaust_fan_speed(target_speed)
+ 
+                         self.cool_check_last_adjust_temp = self.average_temperature
+ 
+@@ -1054,11 +1090,38 @@
+         alarm_temp = max(alarm_temp, desired_temp+self.desired_critical_min_temp_diff)
+         delay_off = gcmd.get_int('DELAY_OFF', None, minval=0)
+         dynamic_fan_control = gcmd.get_int('DYNAMIC_FAN_CONTROL', self.dynamic_fan_control_default, minval=0, maxval=1)
++        initial_speed = fan_speed
++        if self._cooling_policy is not None:
++            try:
++                ready = self.external_temp_sensor is not None and self._exhaust_fan is not None
++                preset = self._cooling_policy('preset', dict(
++                    fan_speed=fan_speed, desired=desired_temp, alarm=alarm_temp,
++                    delay_off=delay_off, dynamic=dynamic_fan_control,
++                    from_print=(self.v_sd is not None and self.print_stats is not None and
++                                self.print_stats.state == 'printing' and self.v_sd.is_cmd_from_sd()),
++                    explicit_dynamic=gcmd.get('DYNAMIC_FAN_CONTROL', None) is not None,
++                    hardware_ready=ready, temperature=self.average_temperature,
++                    off_below=self._exhaust_fan.off_below if ready else 1.,
++                    max_power=self._exhaust_fan.get_max_power() if ready else 0.,
++                    min_temp_diff=self.desired_critical_min_temp_diff))
++                if preset is not None:
++                    minimum, desired, critical, initial = preset
++                    if (not ready or not all(math.isfinite(x) for x in preset) or
++                            not 0 <= minimum <= initial <= self._exhaust_fan.get_max_power() or
++                            desired <= 0 or critical - desired < self.desired_critical_min_temp_diff):
++                        raise ValueError('invalid cooling preset')
++                    if self.average_temperature is None or not math.isfinite(self.average_temperature):
++                        raise ValueError('invalid chamber temperature')
++                    if self.average_temperature >= critical:
++                        initial = self._exhaust_fan.get_max_power()
++                    fan_speed, desired_temp, alarm_temp, initial_speed = minimum, desired, critical, initial
++            except Exception:
++                logging.exception('purifier: cooling preset failed; stock preset retained')
+         self._reset_chamber_mode()
+         self.desired_chamber_temp = desired_temp
+         self.critical_chamber_temp = alarm_temp
+         self.dynamic_fan_control = dynamic_fan_control
+-        self.set_exhaust_fan_speed(fan_speed)
++        self.set_exhaust_fan_speed(initial_speed)
+         self.set_inner_fan_speed(0)
+         self.config_info['inner_delay_time'] = 0
+         self.exhaust_fan_speed_threshold = fan_speed

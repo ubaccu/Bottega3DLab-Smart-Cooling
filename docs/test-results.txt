@@ -1,0 +1,25 @@
+test_exclusive_registration (test_base_proposals.CandidateTests.test_exclusive_registration) ... ok
+test_mainboard_active (test_base_proposals.CandidateTests.test_mainboard_active) ... ok
+test_mainboard_failed_policy (test_base_proposals.CandidateTests.test_mainboard_failed_policy) ... ok
+test_mainboard_no_hook (test_base_proposals.CandidateTests.test_mainboard_no_hook) ... ok
+test_patch_roundtrip (test_base_proposals.CandidateTests.test_patch_roundtrip) ... ok
+test_top_active (test_base_proposals.CandidateTests.test_top_active) ... ok
+test_top_manual_and_failure (test_base_proposals.CandidateTests.test_top_manual_and_failure) ... ok
+test_top_no_hook (test_base_proposals.CandidateTests.test_top_no_hook) ... ok
+test_chamber_cycle (test_policy.PolicyTests.test_chamber_cycle) ... ok
+test_driver_cache (test_policy.PolicyTests.test_driver_cache) ... ok
+test_fault_recovery (test_policy.PolicyTests.test_fault_recovery) ... ok
+test_high_load (test_policy.PolicyTests.test_high_load) ... ok
+test_idle_hysteresis (test_policy.PolicyTests.test_idle_hysteresis) ... ok
+test_native_full_alarm_guard (test_policy.PolicyTests.test_native_full_alarm_guard) ... ok
+test_preset_exclusions (test_policy.PolicyTests.test_preset_exclusions) ... ok
+test_presets (test_policy.PolicyTests.test_presets) ... ok
+test_print_cooldown (test_policy.PolicyTests.test_print_cooldown) ... ok
+test_chamber_reference_grid (test_policy.ReferenceTests.test_chamber_reference_grid) ... ok
+test_mainboard_reference_trace (test_policy.ReferenceTests.test_mainboard_reference_trace) ... ok
+test_preset_reference_grid (test_policy.ReferenceTests.test_preset_reference_grid) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.216s
+
+OK

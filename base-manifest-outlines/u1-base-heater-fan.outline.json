@@ -1,0 +1,26 @@
+{
+  "name": "u1-base-heater-fan",
+  "title": "u1-base-heater-fan",
+  "version": "0.1.0-pre",
+  "channel": "experiment",
+  "printer_specific": true,
+  "publisher": "PLACEHOLDER",
+  "provides": [
+    {
+      "service": "u1-base-heater-fan"
+    }
+  ],
+  "require": [
+    {
+      "service": "migrate-patch",
+      "cardinality": "one"
+    }
+  ],
+  "permissions": [
+    "klipper-source",
+    "restart"
+  ],
+  "target_stock_file": "extras/heater_fan.py",
+  "candidate_patch": "base-proposals/heater_fan.py.patch",
+  "status": "REVIEW ONLY: owner and firmware variants not approved; not a valid manifest"
+}

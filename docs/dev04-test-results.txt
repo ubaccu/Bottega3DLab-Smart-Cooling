@@ -1,0 +1,33 @@
+3.13.5 (main, Jul 15 2026, 20:25:40) [GCC 14.2.0]
+test_exclusive_registration (test_base_proposals.CandidateTests.test_exclusive_registration) ... ok
+test_mainboard_active (test_base_proposals.CandidateTests.test_mainboard_active) ... ok
+test_mainboard_failed_policy (test_base_proposals.CandidateTests.test_mainboard_failed_policy) ... ok
+test_mainboard_no_hook (test_base_proposals.CandidateTests.test_mainboard_no_hook) ... ok
+test_patch_roundtrip (test_base_proposals.CandidateTests.test_patch_roundtrip) ... ok
+test_top_active (test_base_proposals.CandidateTests.test_top_active) ... ok
+test_top_manual_and_failure (test_base_proposals.CandidateTests.test_top_manual_and_failure) ... ok
+test_top_no_hook (test_base_proposals.CandidateTests.test_top_no_hook) ... ok
+test_mainboard_missing_sensor_and_missing_door (test_loaders.LoaderTests.test_mainboard_missing_sensor_and_missing_door) ... ok
+test_mainboard_registration_and_tick (test_loaders.LoaderTests.test_mainboard_registration_and_tick) ... ok
+test_manifest_structure_and_local_files (test_loaders.LoaderTests.test_manifest_structure_and_local_files) ... ok
+test_occupied_door_not_replaced (test_loaders.LoaderTests.test_occupied_door_not_replaced) ... ok
+test_top_cover_official_present_or_no_door (test_loaders.LoaderTests.test_top_cover_official_present_or_no_door) ... ok
+test_top_cover_registration_and_preset (test_loaders.LoaderTests.test_top_cover_registration_and_preset) ... ok
+test_chamber_cycle (test_policy.PolicyTests.test_chamber_cycle) ... ok
+test_driver_cache (test_policy.PolicyTests.test_driver_cache) ... ok
+test_fault_recovery (test_policy.PolicyTests.test_fault_recovery) ... ok
+test_high_load (test_policy.PolicyTests.test_high_load) ... ok
+test_idle_hysteresis (test_policy.PolicyTests.test_idle_hysteresis) ... ok
+test_native_full_alarm_guard (test_policy.PolicyTests.test_native_full_alarm_guard) ... ok
+test_preset_exclusions (test_policy.PolicyTests.test_preset_exclusions) ... ok
+test_presets (test_policy.PolicyTests.test_presets) ... ok
+test_print_cooldown (test_policy.PolicyTests.test_print_cooldown) ... ok
+test_chamber_reference_grid (test_policy.ReferenceTests.test_chamber_reference_grid) ... ok
+test_mainboard_reference_trace (test_policy.ReferenceTests.test_mainboard_reference_trace) ... ok
+test_preset_reference_grid (test_policy.ReferenceTests.test_preset_reference_grid) ... ok
+test_pinned_official_blobs (test_stock_provenance.StockProvenanceTest.test_pinned_official_blobs) ... ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 0.177s
+
+OK

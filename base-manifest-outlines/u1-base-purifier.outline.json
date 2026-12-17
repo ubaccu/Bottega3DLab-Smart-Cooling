@@ -1,0 +1,26 @@
+{
+  "name": "u1-base-purifier",
+  "title": "u1-base-purifier",
+  "version": "0.1.0-pre",
+  "channel": "experiment",
+  "printer_specific": true,
+  "publisher": "PLACEHOLDER",
+  "provides": [
+    {
+      "service": "u1-base-purifier"
+    }
+  ],
+  "require": [
+    {
+      "service": "migrate-patch",
+      "cardinality": "one"
+    }
+  ],
+  "permissions": [
+    "klipper-source",
+    "restart"
+  ],
+  "target_stock_file": "extras/purifier.py",
+  "candidate_patch": "base-proposals/purifier.py.patch",
+  "status": "REVIEW ONLY: owner and firmware variants not approved; not a valid manifest"
+}
